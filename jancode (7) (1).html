@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JANコード（GTIN-13）連番生成ツール｜オフライン</title>
+  <meta name="description" content="入力した12桁からチェックデジットを自動計算し、オフラインでJANコード（GTIN-13）を連番で100件生成するツール。HTML/CSS/JavaScriptのみ。" />
+  <style>
+    :root {
+      --primary: #4FC3F7;       /* 水色ボタン */
+      --primary-hover: #29B6F6; /* 濃いめの水色 */
+      --text: #222;
+      --muted: #6b7280;         /* gray-500 */
+      --border: #e5e7eb;        /* gray-200 */
+      --bg: #ffffff;
+      --shadow: 0 6px 18px rgba(0,0,0,0.06);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", "Meiryo", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 28px 18px 80px;
+    }
+    header {
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(1.4rem, 1.5rem + 1vw, 2rem);
+      margin: 0 0 8px 0;
+      letter-spacing: .02em;
+    }
+    .lead {
+      color: var(--muted);
+      margin: 0 0 20px 0;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 720px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    label { display: block; font-weight: 600; margin-bottom: 6px; }
+
+    .field {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      letter-spacing: .08em;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(79,195,247,.15); }
+
+    .help {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .status { font-size: 12px; color: var(--muted); }
+
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    button, .btn {
+      appearance: none; border: none; cursor: pointer; text-decoration: none; color: #fff;
+      background: var(--primary); padding: 12px 16px; border-radius: 999px; font-weight: 700; font-size: 15px;
+      box-shadow: 0 8px 20px rgba(79,195,247,.35);
+    }
+    button:hover, .btn:hover { background: var(--primary-hover); }
+    button.secondary, .btn.secondary { background: #e2f5fe; color: #0f172a; box-shadow: none; }
+    button.secondary:hover, .btn.secondary:hover { background: #d2effe; }
+    .ghost { background: transparent; color: var(--muted); box-shadow: none; }
+
+    .notice { margin: 12px 0 0; color: #b45309; font-size: 14px; }
+    .ok { color: #047857; }
+    .error { color: #b91c1c; }
+
+    .results-wrap { margin-top: 20px; }
+    .results-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+
+    .table-wrap { width: 100%; overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; min-width: 620px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; position: sticky; top: 0; z-index: 1; }
+    tbody tr:nth-child(even) { background: #fcfdff; }
+
+    .codes-textarea { width: 100%; min-height: 160px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .codes-textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(79,195,247,.15); }
+
+    details { margin-top: 28px; }
+    summary { font-weight: 700; cursor: pointer; }
+
+    footer { margin-top: 36px; font-size: 13px; color: var(--muted); }
+    ul { padding-left: 1.2em; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #ecfeff; color: #0369a1; font-size: 12px; border: 1px solid #cffafe; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>JANコード（GTIN‑13）連番生成ツール <span class="badge">オフライン</span></h1>
+      <p class="lead">入力した <strong>12桁</strong>（GTIN‑13/JANの先頭12桁）からチェックデジットを自動計算し、
+        <strong>13桁のJANコード</strong>を生成します。開始値から <strong>連番で100件</strong>のコードを一括作成。HTML/CSS/JavaScriptだけで動作し、
+        <strong>完全オフライン</strong>でご利用いただけます。</p>
+    </header>
+
+    <section class="card">
+      <div class="grid">
+        <div>
+          <label for="base12">開始12桁（数字のみ・先頭の0も有効）</label>
+          <div class="field">
+            <input id="base12" type="text" inputmode="numeric" autocomplete="off" placeholder="例：490123456789" aria-describedby="base12Help base12Status" pattern="\\d{12}" maxlength="12">
+          </div>
+          <div class="help" id="base12Help">※ 12桁ちょうどを入力してください（ハイフンや空白は自動除去）。</div>
+          <div class="status" id="base12Status">0 / 12 桁</div>
+
+          <div class="actions">
+            <button id="generateBtn" type="button">100件生成</button>
+            <button id="clearBtn" type="button" class="secondary">クリア</button>
+          </div>
+
+          <div id="message" class="notice" role="status" aria-live="polite"></div>
+        </div>
+
+        <div>
+          <p style="margin-top:0"><strong>チェックデジット（EAN‑13/JAN）計算式</strong></p>
+          <ul style="margin:0">
+            <li>左から奇数桁の合計 + 3 × 左から偶数桁の合計 = S</li>
+            <li>チェックデジット = <code>(10 − (S mod 10)) mod 10</code></li>
+          </ul>
+          <p class="help" style="margin-top:8px">※ 例外やベンダーコードの管理は行いません。純粋な数値計算のみです。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="results-wrap" id="resultsSection" hidden>
+      <div class="results-meta">
+        <strong>生成結果</strong>
+        <span id="countBadge" class="badge"></span>
+        <div style="flex:1"></div>
+        <button id="copyBtn" type="button" class="ghost">一覧をコピー</button>
+        <button id="csvBtn" type="button" class="ghost">CSVダウンロード</button>
+      </div>
+
+      <div class="table-wrap" id="tableWrap">
+        <table aria-label="生成したJANコード">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>先頭12桁</th>
+              <th>チェックデジット</th>
+              <th>13桁（GTIN‑13 / JAN）</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:14px">
+        <label for="codesText" style="margin-bottom:8px; display:block">改行区切りの13桁一覧（コピー用）</label>
+        <textarea id="codesText" class="codes-textarea" readonly></textarea>
+      </div>
+    </section>
+
+    <details>
+      <summary>操作方法</summary>
+      <div style="margin-top:10px">
+        <ol>
+          <li>「開始12桁」に <strong>数字12桁</strong>を入力します（例：<code>490123456789</code>）。先頭に0がある場合もそのまま入力してください。</li>
+          <li>「100件生成」をクリックすると、入力値から順に <strong>最大100件</strong>の連番が作成され、
+            各行について <strong>チェックデジット</strong>を計算して13桁のJANコードを生成します。</li>
+          <li>表または下部のテキスト欄からコピーしてご利用ください。必要に応じて「CSVダウンロード」を押すとCSVファイルを保存できます。</li>
+        </ol>
+      </div>
+    </details>
+
+    <footer>
+      <strong>注意事項</strong>
+      <ul>
+        <li>本ツールは<strong>学習・テスト用の連番生成</strong>に便利ですが、<strong>実運用で商品に付与するコードは各ガイドラインに従って管理</strong>してください。</li>
+        <li><strong>生成結果の利用可否はご自身の責任</strong>でご確認ください。</li>
+      </ul>
+    </footer>
+  </div>
+
+  <noscript>このツールを使用するにはJavaScriptを有効にしてください。</noscript>
+
+  <script>
+    // --- Utilities ---
+    const LIMIT = 10n ** 12n; // 12桁の最大値（10^12）
+
+    const el = (id) => document.getElementById(id);
+    const base12Input = el('base12');
+    const status = el('base12Status');
+    const msg = el('message');
+    const genBtn = el('generateBtn');
+    const clearBtn = el('clearBtn');
+
+    const resultsSection = el('resultsSection');
+    const resultsBody = el('resultsBody');
+    const countBadge = el('countBadge');
+    const codesText = el('codesText');
+    const copyBtn = el('copyBtn');
+    const csvBtn = el('csvBtn');
+
+    function digitsOnly(str) {
+      const m = str.match(/\d/g);
+      return m ? m.join('') : '';
+    }
+
+    function updateStatus() {
+      const len = base12Input.value.length;
+      status.textContent = `${len} / 12 桁`;
+    }
+
+    // EAN-13 / JAN チェックデジット計算（左から奇数:×1, 偶数:×3）
+    function calcCheckDigit12(d12) {
+      // d12: 12桁の数字文字列
+      let sum = 0;
+      for (let i = 0; i < 12; i++) {
+        const n = d12.charCodeAt(i) - 48; // 数値化（高速 & 安全）
+        // i: 0-based（左から1桁目は i=0 -> 奇数桁）
+        sum += (i % 2 === 0) ? n : n * 3;
+      }
+      return (10 - (sum % 10)) % 10;
+    }
+
+    function showMessage(text, type = '') {
+      msg.textContent = text;
+      msg.className = `notice ${type}`.trim();
+    }
+
+    function clearResults() {
+      resultsBody.innerHTML = '';
+      codesText.value = '';
+      countBadge.textContent = '';
+      resultsSection.hidden = true;
+    }
+
+    // 入力サニタイズ & ステータス更新
+    base12Input.addEventListener('input', (e) => {
+      const prevPos = e.target.selectionStart;
+      let digits = digitsOnly(e.target.value);
+      if (digits.length > 12) digits = digits.slice(0, 12);
+      e.target.value = digits;
+      // 入力位置のケア（簡易）
+      e.target.selectionStart = e.target.selectionEnd = prevPos;
+      updateStatus();
+      showMessage('', '');
+    });
+
+    clearBtn.addEventListener('click', () => {
+      base12Input.value = '';
+      updateStatus();
+      showMessage('', '');
+      clearResults();
+      base12Input.focus();
+    });
+
+    genBtn.addEventListener('click', () => {
+      try {
+        const d12 = base12Input.value;
+        if (d12.length !== 12) {
+          showMessage('12桁ちょうどで入力してください。', 'error');
+          clearResults();
+          return;
+        }
+        // 先頭ゼロを保持しつつBigIntに変換
+        const start = BigInt(d12);
+        if (start < 0n || start >= LIMIT) {
+          showMessage('入力値が範囲外です。0 〜 999,999,999,999 の12桁で入力してください。', 'error');
+          clearResults();
+          return;
+        }
+
+        // 件数の決定（上限超過を防止）
+        let max = 100n;
+        const remain = LIMIT - start; // 生成可能な残数
+        if (remain <= 0n) {
+          showMessage('この開始値からは連番を生成できません。', 'error');
+          clearResults();
+          return;
+        }
+        if (remain < max) max = remain; // 上限に近い場合は短縮
+
+        // 生成
+        const rows = [];
+        const lines = [];
+        for (let i = 0n; i < max; i++) {
+          const cur = start + i;
+          const curStr = cur.toString().padStart(12, '0');
+          const cd = calcCheckDigit12(curStr);
+          const gtin13 = curStr + String(cd);
+          rows.push({ idx: Number(i + 1n), base12: curStr, cd, gtin13 });
+          lines.push(gtin13);
+        }
+
+        // 表示
+        resultsBody.innerHTML = rows.map(r => `
+          <tr>
+            <td>${r.idx}</td>
+            <td><code>${r.base12}</code></td>
+            <td>${r.cd}</td>
+            <td><strong><code>${r.gtin13}</code></strong></td>
+          </tr>`).join('');
+
+        codesText.value = lines.join('\n');
+        countBadge.textContent = `${rows.length} 件`;
+        resultsSection.hidden = false;
+
+        if (rows.length < 100) {
+          showMessage(`上限に達したため ${rows.length} 件のみ生成しました。`, 'error');
+        } else {
+          showMessage('生成が完了しました。', 'ok');
+        }
+      } catch (err) {
+        console.error(err);
+        showMessage('予期しないエラーが発生しました。入力内容をご確認ください。', 'error');
+        clearResults();
+      }
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (!codesText.value) return;
+      try {
+        await navigator.clipboard.writeText(codesText.value);
+        showMessage('クリップボードにコピーしました。', 'ok');
+      } catch {
+        // フォールバック
+        codesText.select();
+        document.execCommand('copy');
+        showMessage('クリップボードにコピーしました。', 'ok');
+      }
+    });
+
+    csvBtn.addEventListener('click', () => {
+      // 結果が無ければ何もしない
+      const rows = Array.from(resultsBody.querySelectorAll('tr'));
+      if (rows.length === 0) return;
+
+      const header = ['index','base12','check_digit','gtin13'];
+      const data = [header.join(',')];
+      rows.forEach(tr => {
+        const tds = tr.querySelectorAll('td');
+        const idx = tds[0].textContent.trim();
+        const base12 = tds[1].textContent.trim();
+        const cd = tds[2].textContent.trim();
+        const g13 = tds[3].textContent.trim();
+        data.push([idx, base12, cd, g13].join(','));
+      });
+
+      const blob = new Blob(["\uFEFF" + data.join('\n')], { type: 'text/csv;charset=utf-8;' }); // BOM付きUTF-8
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const now = new Date();
+      const ts = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}${String(now.getSeconds()).padStart(2,'0')}`;
+      a.href = url;
+      a.download = `jan_codes_${ts}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // 初期フォーカス
+    base12Input.focus();
+    updateStatus();
+  </script>
+</body>
+</html>
